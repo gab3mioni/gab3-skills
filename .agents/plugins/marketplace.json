@@ -1,0 +1,1 @@
+{"interface":{"displayName":"Gab3 Skills"},"name":"gab3-skills","plugins":[{"category":"Productivity","name":"gab3-toolkit","policy":{"authentication":"ON_INSTALL","installation":"AVAILABLE"},"source":{"path":"./","source":"local"}}]}
