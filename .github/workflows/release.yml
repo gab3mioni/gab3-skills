@@ -1,0 +1,55 @@
+name: Release
+
+# Publishes a GitHub Release when a version tag is pushed.
+# The tag is created by a human (git tag vX.Y.Z && git push origin vX.Y.Z);
+# this workflow never creates the tag itself.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publish the GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PyYAML (workflow YAML validation only)
+        run: pip install pyyaml
+
+      - name: Check the tag version matches the manifests and skills
+        # Fails the run without creating a release when the tag disagrees
+        # with .claude-plugin/plugin.json, .codex-plugin/plugin.json or
+        # any skill's metadata.version.
+        run: |
+          EXPECTED_VERSION="${GITHUB_REF_NAME#v}" python3 -m unittest discover tests -v
+
+      - name: Build the changelog
+        run: |
+          PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)
+          if [ -n "$PREV_TAG" ]; then
+            RANGE="$PREV_TAG..${{ github.ref_name }}"
+          else
+            RANGE="${{ github.ref_name }}"
+          fi
+          python3 scripts/build_changelog.py --range "$RANGE" --version "${{ github.ref_name }}" > changelog.md
+          cat changelog.md
+
+      - name: Create the GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          body_path: changelog.md
